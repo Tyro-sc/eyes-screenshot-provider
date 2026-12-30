@@ -21,7 +21,7 @@
 
     <groupId>sc.tyro</groupId>
     <artifactId>eyes-screenshot-provider</artifactId>
-    <version>1.1.1-SNAPSHOT</version>
+    <version>1.1.1</version>
 
     <name>Tyro::Eyes Screenshot provider</name>
     <inceptionYear>2021</inceptionYear>
