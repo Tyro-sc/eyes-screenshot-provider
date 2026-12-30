@@ -1,0 +1,90 @@
+name: Publish to Maven Central
+
+on:
+  release:
+    types: [ published ]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Release tag to publish (e.g. v1.2.0 or 1.2.0)'
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.release.tag_name || inputs.tag || github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  validate:
+    name: Validate Release Tag and Version
+    runs-on: ubuntu-latest
+    outputs:
+      sha: ${{ steps.checkout.outputs.commit }}
+    steps:
+      - name: Resolve release tag
+        id: resolve
+        env:
+          TAG: ${{ github.event.release.tag_name || inputs.tag }}
+        run: |
+          if [ -z "${TAG}" ]; then
+            echo "::error::A release tag is required."
+            exit 1
+          fi
+          echo "tag=${TAG}" >> "${GITHUB_OUTPUT}"
+
+      - name: Checkout release tag
+        id: checkout
+        uses: actions/checkout@v7
+        with:
+          ref: refs/tags/${{ steps.resolve.outputs.tag }}
+
+      - name: Verify non-SNAPSHOT version matches release tag
+        env:
+          TAG: ${{ steps.resolve.outputs.tag }}
+        run: |
+          EXPECTED_VERSION="${TAG#v}"
+          POM_VERSION=$(python3 -c '
+          import xml.etree.ElementTree as ET
+          ns = {"m": "http://maven.apache.org/POM/4.0.0"}
+          print(ET.parse("pom.xml").getroot().findtext("m:version", namespaces=ns).strip())
+          ')
+          echo "Tag: ${TAG} (expected version: ${EXPECTED_VERSION})"
+          echo "POM version: ${POM_VERSION}"
+          if [[ "${POM_VERSION}" == *-SNAPSHOT ]]; then
+            echo "::error::Refusing to publish SNAPSHOT version ${POM_VERSION}."
+            exit 1
+          fi
+          if [ "${POM_VERSION}" != "${EXPECTED_VERSION}" ]; then
+            echo "::error::POM version (${POM_VERSION}) does not match release tag (${TAG})."
+            exit 1
+          fi
+
+  publish:
+    name: Build, Sign, and Publish
+    needs: [ validate ]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ needs.validate.outputs.sha }}
+
+      - uses: actions/setup-java@v6
+        with:
+          java-version: 17
+          distribution: 'liberica'
+          cache: 'maven'
+          server-id: central
+          server-username: OSS_SONATYPE_USERNAME
+          server-password: OSS_SONATYPE_PASSWORD
+          gpg-private-key: ${{ secrets.GPG_PRIVATE_KEY }}
+          gpg-passphrase: GPG_PASSPHRASE
+
+      - name: Deploy signed artifacts to Maven Central
+        env:
+          OSS_SONATYPE_USERNAME: ${{ secrets.OSS_SONATYPE_USERNAME }}
+          OSS_SONATYPE_PASSWORD: ${{ secrets.OSS_SONATYPE_PASSWORD }}
+          GPG_PASSPHRASE: ${{ secrets.GPG_PASSPHRASE }}
+        run: ./mvnw deploy -Ppublish -DskipTests -DautoPublish=true -DwaitUntil=published -B
