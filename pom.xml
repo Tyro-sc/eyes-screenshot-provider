@@ -26,6 +26,10 @@
     <name>Tyro::Eyes Screenshot provider</name>
     <inceptionYear>2021</inceptionYear>
 
+    <organization>
+        <name>Tyro-sc</name>
+    </organization>
+
     <description>Applitools Eyes screenshot provider</description>
     <url>https://www.tyro.sc</url>
 
@@ -50,10 +54,11 @@
         <maven-source-plugin.version>3.5.0</maven-source-plugin.version>
         <jacoco-maven-plugin.version>0.8.16</jacoco-maven-plugin.version>
         <maven-gpg-plugin.version>3.2.8</maven-gpg-plugin.version>
-        <groovydoc-maven-plugin.version>2.1</groovydoc-maven-plugin.version>
+        <maven-antrun-plugin.version>3.2.0</maven-antrun-plugin.version>
         <license-maven-plugin.version>5.1.2</license-maven-plugin.version>
         <codenarc-maven-plugin>0.22-1</codenarc-maven-plugin>
         <codenarc.version>4.0.0</codenarc.version>
+        <central-publishing-maven-plugin.version>0.12.0</central-publishing-maven-plugin.version>
     </properties>
 
     <licenses>
@@ -65,8 +70,8 @@
     </licenses>
 
     <scm>
-        <connection>scm:git:git@github.com:Tyro-sc/eyes-screenshot-provider.git</connection>
-        <developerConnection>scm:git:git@github.com:Tyro-sc/eyes-screenshot-provider.git</developerConnection>
+        <connection>scm:git:https://github.com/Tyro-sc/eyes-screenshot-provider.git</connection>
+        <developerConnection>scm:git:https://github.com/Tyro-sc/eyes-screenshot-provider.git</developerConnection>
         <url>https://github.com/Tyro-sc/eyes-screenshot-provider</url>
         <tag>HEAD</tag>
     </scm>
@@ -75,9 +80,9 @@
         <developer>
             <id>altus34</id>
             <name>David Avenante</name>
-            <email>altus34@gamil.com</email>
+            <email>altus34@gmail.com</email>
             <organization>Ovea</organization>
-            <organizationUrl>http://www.ovea.com/</organizationUrl>
+            <organizationUrl>https://www.ovea.com/</organizationUrl>
             <timezone>-5</timezone>
             <roles>
                 <role>developer</role>
@@ -232,18 +237,6 @@
         </dependency>
     </dependencies>
 
-    <distributionManagement>
-        <repository>
-            <id>ovea-oss-staging</id>
-            <url>https://oss.sonatype.org/service/local/staging/deploy/maven2/</url>
-        </repository>
-        <snapshotRepository>
-            <id>ovea-oss-snapshots</id>
-            <url>https://oss.sonatype.org/content/repositories/snapshots/</url>
-            <uniqueVersion>false</uniqueVersion>
-        </snapshotRepository>
-    </distributionManagement>
-
     <profiles>
         <profile>
             <id>publish</id>
@@ -273,23 +266,53 @@
                         </executions>
                     </plugin>
                     <plugin>
-                        <groupId>com.bluetrainsoftware.maven</groupId>
-                        <artifactId>groovydoc-maven-plugin</artifactId>
-                        <version>${groovydoc-maven-plugin.version}</version>
+                        <groupId>org.apache.maven.plugins</groupId>
+                        <artifactId>maven-antrun-plugin</artifactId>
+                        <version>${maven-antrun-plugin.version}</version>
                         <executions>
                             <execution>
                                 <id>attach-docs</id>
                                 <phase>package</phase>
                                 <goals>
-                                    <goal>attach-docs</goal>
+                                    <goal>run</goal>
                                 </goals>
+                                <configuration>
+                                    <target xmlns:if="ant:if">
+                                        <available file="${project.basedir}/src/main/groovy" type="dir" property="has.groovy.sources"/>
+                                        <sequential if:set="has.groovy.sources">
+                                            <taskdef name="groovydoc" classname="org.codehaus.groovy.ant.Groovydoc" classpathref="maven.plugin.classpath"/>
+                                            <mkdir dir="${project.build.directory}/groovydoc"/>
+                                            <groovydoc destdir="${project.build.directory}/groovydoc" sourcepath="${project.basedir}/src/main/groovy" packagenames="**.*" windowtitle="${project.name} ${project.version}" doctitle="${project.name} ${project.version}" use="true"/>
+                                            <jar destfile="${project.build.directory}/${project.build.finalName}-javadoc.jar" basedir="${project.build.directory}/groovydoc"/>
+                                            <attachartifact file="${project.build.directory}/${project.build.finalName}-javadoc.jar" classifier="javadoc" type="jar"/>
+                                        </sequential>
+                                    </target>
+                                </configuration>
                             </execution>
                         </executions>
+                        <dependencies>
+                            <dependency>
+                                <groupId>org.apache.groovy</groupId>
+                                <artifactId>groovy-ant</artifactId>
+                                <version>${groovy.version}</version>
+                            </dependency>
+                            <dependency>
+                                <groupId>org.apache.groovy</groupId>
+                                <artifactId>groovy-groovydoc</artifactId>
+                                <version>${groovy.version}</version>
+                            </dependency>
+                        </dependencies>
                     </plugin>
                     <plugin>
                         <groupId>org.apache.maven.plugins</groupId>
                         <artifactId>maven-gpg-plugin</artifactId>
                         <version>${maven-gpg-plugin.version}</version>
+                        <configuration>
+                            <gpgArguments>
+                                <arg>--pinentry-mode</arg>
+                                <arg>loopback</arg>
+                            </gpgArguments>
+                        </configuration>
                         <executions>
                             <execution>
                                 <id>sign-artifacts</id>
@@ -299,6 +322,15 @@
                                 </goals>
                             </execution>
                         </executions>
+                    </plugin>
+                    <plugin>
+                        <groupId>org.sonatype.central</groupId>
+                        <artifactId>central-publishing-maven-plugin</artifactId>
+                        <version>${central-publishing-maven-plugin.version}</version>
+                        <extensions>true</extensions>
+                        <configuration>
+                            <publishingServerId>central</publishingServerId>
+                        </configuration>
                     </plugin>
                 </plugins>
             </build>
