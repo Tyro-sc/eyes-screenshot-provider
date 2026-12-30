@@ -91,7 +91,7 @@ try {
     takeScreenshot 'login-page'
 
     // Component-scoped screenshot -> eyes.checkElement(By.id(loginForm.id()), 'login-form')
-    var loginForm = form('Login')
+    var loginForm = $('form')
     takeScreenshot 'login-form', loginForm
 
     eyes.closeAsync()
@@ -101,7 +101,7 @@ try {
 }
 ```
 
-### 2. Configure with `Tyro.configure` or `Config`
+### 2. Configure with `Tyro.configure` or `Tyro.config()`
 
 If you configure Tyro manually without `WebBundle.init`, set `screenshotProvider` inside `Tyro.configure`:
 
@@ -119,13 +119,13 @@ Tyro.configure {
 }
 ```
 
-You can also assign it directly via `Config.setScreenshotProvider` (e.g., in a JUnit `@BeforeEach` hook):
+You can also assign it directly on the active configuration via `Tyro.config()` (e.g., in a JUnit `@BeforeEach` hook):
 
 ```groovy
-import sc.tyro.core.Config
+import sc.tyro.core.Tyro
 import sc.tyro.provider.EyesProvider
 
-Config.screenshotProvider = new EyesProvider(eyes)
+Tyro.config().screenshotProvider = new EyesProvider(eyes)
 ```
 
 Or temporarily override the screenshot provider for a single block using `Tyro.withConfig`:
